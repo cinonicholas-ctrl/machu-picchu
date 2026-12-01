@@ -48,15 +48,20 @@ jobs:
           echo "$COMBOS"
 
   # 2) Una IP por (circuito + mes). Poca carga cada una -> menos bloqueos, todo en paralelo.
+  #    Desde 2026-12-01: 3 INTENTOS en paralelo por (circuito + mes), cada uno con su IP.
+  #    El sitio bloquea de entrada ~2 de cada 3 IPs de GitHub ("IP restringida"); con 3 intentos
+  #    casi siempre entra al menos uno. El merge junta lo que haya llegado.
+  #    Meses: ventana movil de 7 (mes actual + 6) -> 3 circuitos x 7 meses x 3 = 63 jobs (gratis en repo publico).
   scrape:
     needs: setup
     if: ${{ needs.setup.outputs.count != '0' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 20
+      max-parallel: 40
       matrix:
         combo: ${{ fromJSON(needs.setup.outputs.combos) }}
+        intento: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -88,7 +93,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: slice-${{ matrix.combo.c }}-${{ matrix.combo.m }}
+          name: slice-${{ matrix.combo.c }}-${{ matrix.combo.m }}-i${{ matrix.intento }}
           path: slice.json
           if-no-files-found: ignore
 
@@ -122,3 +127,10 @@ jobs:
             git pull --rebase -X ours origin main && git push origin main && break
             echo "push falló, reintento..."; sleep 10
           done
+      # ALARMA (2026-12-01): antes los fallos quedaban en verde (continue-on-error) y nadie se enteraba.
+      # Ahora, si algún circuito+mes lleva >= 24 h sin refrescar, la corrida queda en ROJO
+      # y GitHub le manda un correo al dueño del repo. Los datos igual se guardaron arriba.
+      - name: Alarma si algún circuito quedó viejo
+        env:
+          ALARM_H: '24'
+        run: node report.js

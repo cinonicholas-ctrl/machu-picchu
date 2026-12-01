@@ -30,6 +30,16 @@ for (const f of files) {
       }
       r.days[k] = v; // null (agotado) o un objeto con horas/cupos reales
     }
+    // (2026-12-01) mes futuro "aun no sale a la venta" (0 dias abiertos en todo el circuito):
+    // si antes SI tenia cupos reales, ahora se agoto entero -> todos sus dias a null (agotado);
+    // si nunca tuvo datos, no se escribe nada (el dashboard lo muestra como "sin datos", no como agotado).
+    for (const mk in (sr.nosale || {})) {
+      const keys = Object.keys(r.days).filter(k => k.slice(0, 7) === mk);
+      const hadReal = keys.some(k => r.days[k] && typeof r.days[k] === 'object' && Object.keys(r.days[k]).length);
+      if (hadReal) keys.forEach(k => { r.days[k] = null; });
+      else keys.forEach(k => { if (r.days[k] == null || isEmptyObj(r.days[k])) delete r.days[k]; });
+    }
+    r.nosale = Object.assign(r.nosale || {}, sr.nosale || {});
     // metadatos: unión de horarios, cap máximo, nombre/grupo y fecha más reciente
     const ss = new Set([...(r.slots || []), ...(sr.slots || [])]); r.slots = [...ss].sort();
     r.cap = Math.max(r.cap || 0, sr.cap || 0);
@@ -45,6 +55,7 @@ for (const f of files) {
   base.routes.forEach(r => {
     for (const k in r.days) { if (k.slice(0, 7) < cut) delete r.days[k]; }
     if (r.conf) for (const k in r.conf) { if (k < cut) delete r.conf[k]; }
+    if (r.nosale) for (const k in r.nosale) { if (k < cut) delete r.nosale[k]; }
   }); }
 
 base.updated = new Date().toISOString();

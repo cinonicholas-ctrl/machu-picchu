@@ -160,10 +160,15 @@ if (!SLICE) {
   }
 
   const result = { updated: new Date().toISOString(), ticket: process.env.TICKET || 'llaqta_machupicchu', sample: false, routes: [] };
-  // del mes actual hasta diciembre de este anio (cada mes que pasa, la corrida es mas corta)
+  // ventana movil (2026-12-01): mes actual + los 6 siguientes, cruzando de anio
+  // (antes paraba en diciembre: en diciembre nunca se miraba enero)
   const now = new Date(); const targets = [];
   if (SLICE) { targets.push({ y: +MONTH.slice(0, 4), mo: +MONTH.slice(5, 7) - 1 }); }
-  else { for (let mo = now.getMonth(); mo <= 11; mo++) targets.push({ y: now.getFullYear(), mo }); }
+  else { for (let i = 0; i < MONTHS; i++) { const t = new Date(now.getFullYear(), now.getMonth() + i, 1); targets.push({ y: t.getFullYear(), mo: t.getMonth() }); } }
+  const curMk = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  // dias abiertos por (circuito, mes): si un mes FUTURO no tiene NI UN dia abierto en todo el circuito,
+  // es que aun no sale a la venta -> no se escribe como "agotado" (se marca nosale)
+  const openBy = {};
 
   let totalOk = 0, totalBad = 0;
 
@@ -187,9 +192,8 @@ if (!SLICE) {
         if (blocked) break;
         const confirmed = await navConfirm(y, mo);
         if (!confirmed) { badMonths++; continue; } // mes no confirmado: conservo lo previo
-        okMonths++;
-        route.conf[`${y}-${pad(mo + 1)}`] = new Date().toISOString(); // sello: este mes se confirmo AHORA
         const en = new Set(await enabledDays());
+        { const ok = `${circuit}|${y}-${pad(mo + 1)}`; openBy[ok] = (openBy[ok] || 0) + en.size; }
         for (let d = 1; d <= daysInMonth(y, mo); d++) {
           if (blocked) break;
           const key = `${y}-${pad(mo + 1)}-${pad(d)}`;
@@ -199,7 +203,10 @@ if (!SLICE) {
           if (r && r.sm) { route.days[key] = r.sm; Object.keys(r.sm).forEach(s => slotSet.add(s)); if (r.ncupo > route.cap) route.cap = r.ncupo; }
           else if (!route.days[key]) route.days[key] = {};
         }
-        if (blocked) break;
+        if (blocked) { badMonths++; break; }
+        // sello SOLO si el mes se leyo ENTERO (antes se sellaba al entrar al mes y un 403 a medias quedaba como "al dia")
+        okMonths++;
+        route.conf[`${y}-${pad(mo + 1)}`] = new Date().toISOString();
       }
       route.slots = [...slotSet].sort();
       route.mesesOk = okMonths;
@@ -211,6 +218,18 @@ if (!SLICE) {
       fs.writeFileSync(OUT, JSON.stringify(Object.assign({}, result, { routes: merged })));
       log(`  ${id}: ${okMonths} meses ok, ${badMonths} sin confirmar | ${((Date.now() - tR) / 60000).toFixed(1)} min`);
     }
+  }
+
+  // meses futuros sin ningun dia abierto en todo el circuito = aun no salen a la venta:
+  // se borran sus "agotado" (null) y se marca nosale[mes]. El merge decide que mostrar.
+  for (const [ok, open] of Object.entries(openBy)) {
+    const [circuit, mk] = ok.split('|');
+    if (open > 0 || mk <= curMk) continue;
+    log(`  ${circuit} ${mk}: 0 dias abiertos en todo el circuito -> aun no sale a la venta`);
+    result.routes.filter(r => r.group === circuit).forEach(r => {
+      for (const k in r.days) if (k.slice(0, 7) === mk && r.days[k] === null) delete r.days[k];
+      r.nosale = Object.assign(r.nosale || {}, { [mk]: new Date().toISOString() });
+    });
   }
 
   // asegurar que TODAS las rutas previas sigan en el archivo

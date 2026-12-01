@@ -7,7 +7,8 @@
 const fs = require('fs');
 const SEL = process.env.SEL || 'Todos';
 const n = new Date(), y = n.getFullYear();
-const months = []; for (let m = n.getMonth(); m <= 11; m++) months.push(`${y}-${String(m + 1).padStart(2, '0')}`);
+// ventana movil (2026-12-01): mes actual + 6 siguientes, cruzando de anio (antes paraba en diciembre)
+const months = []; for (let i = 0; i < 7; i++) { const t = new Date(y, n.getMonth() + i, 1); months.push(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`); }
 const ALL = ['Circuito 1', 'Circuito 2', 'Circuito 3'];
 const pad = (x) => String(x).padStart(2, '0');
 const daysIn = (yy, mm) => new Date(yy, mm, 0).getDate(); // mm en base 1
