@@ -63,13 +63,21 @@ if (!SLICE) {
   await page.addInitScript(INIT);
 
   let fechasOk = 0, blocked = false;
+  const seen403 = new Set();
   page.on('response', (r) => {
     const u = r.url();
     if (/consulta-fechas-disponibles/.test(u) && r.status() === 200) fechasOk++;
-    if (r.status() === 403) blocked = true;
+    if (r.status() === 403) {
+      // (2026-12-01) antes CUALQUIER 403 (una fuente, un tracker) cortaba la corrida.
+      // Ahora se loguea cual fue, y solo corta si viene de la API de datos del sitio.
+      const short = u.split('?')[0];
+      if (!seen403.has(short)) { seen403.add(short); log('403 en:', short); }
+      if (/api-tuboleto|consulta-/i.test(u)) blocked = true;
+    }
   });
 
   try { await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 90000 }); } catch (e) { log('goto:', e.message); }
+  log('inicio de pagina:', ((await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 160));
   if (/IP restringida|automatizado/i.test(await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => ''))) { log('403 inicio — no escribo nada (conservo lo previo).'); await browser.close(); process.exit(1); }
   let ready = false;
   for (let t = 0; t < 45; t += 3) { if (await page.locator('mat-select').count().catch(() => 0) >= 2) { ready = true; break; } await sleep(3000); }
