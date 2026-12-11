@@ -68,19 +68,26 @@ jobs:
         with:
           node-version: '20'
       - run: npm install
+      # 2026-12-11: si Chromium no se instala en ESTE intento, el job NO se pone en rojo.
+      # Los otros 2 intentos del mismo circuito+mes cubren; si los 3 fallan, el dato envejece
+      # y la ALARMA de 24 h (paso final del merge) es la que pone la corrida en rojo.
+      # Antes, un solo fallo de instalación (10-dic, 1 de 65 jobs) mandaba correo de "Run failed" sin daño real.
       - name: Instalar Chromium (blindado contra repos rotos de Microsoft)
+        id: chromium
+        continue-on-error: true
         run: |
           # Los runners de GitHub traen repos apt de Microsoft (azure-cli, etc.) que a veces
           # amanecen con firmas rotas y tumban 'playwright install --with-deps'.
           # No los usamos para nada: fuera, y así apt nunca los toca.
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli* || true
           ok=0
-          for i in 1 2 3; do
+          for i in 1 2 3 4; do
             if npx playwright install --with-deps chromium; then ok=1; break; fi
-            echo "intento $i falló, reintento en 20s..."; sleep 20
+            echo "intento $i falló, reintento en $((i*20))s..."; sleep $((i*20))
           done
           [ "$ok" = "1" ]
       - name: Recolectar ${{ matrix.combo.c }} / ${{ matrix.combo.m }}
+        if: steps.chromium.outcome == 'success'
         continue-on-error: true
         env:
           CIRCUITS: ${{ matrix.combo.c }}
