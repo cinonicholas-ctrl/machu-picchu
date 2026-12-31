@@ -114,7 +114,10 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
+      # (2026-12-31) ref: main = la base es el data.json MAS NUEVO, no el del momento en que arranco la corrida.
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -135,7 +138,8 @@ jobs:
           git add data.json
           git commit -m "Actualizar disponibilidad Machu Picchu" || echo "sin cambios"
           for i in 1 2 3; do
-            git pull --rebase -X ours origin main && git push origin main && break
+            # en un rebase, 'theirs' = lo que acabamos de leer. Con 'ours' ganaba lo viejo y se perdia la corrida entera (31-dic).
+            git pull --rebase -X theirs origin main && git push origin main && break
             echo "push falló, reintento..."; sleep 10
           done
       # ALARMA (2026-12-01): antes los fallos quedaban en verde (continue-on-error) y nadie se enteraba.
