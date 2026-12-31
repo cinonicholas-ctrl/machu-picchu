@@ -1,14 +1,12 @@
 // plan.js — decide qué combinaciones (circuito + mes) hay que correr.
 // Imprime un JSON tipo [{"c":"Circuito 1","m":"2026-08"}, ...] que el workflow usa como matriz.
 //
-// SEL = "Todos"            -> todos los circuitos x todos los meses (mes actual..diciembre)
+// SEL = "Todos"            -> todos los circuitos x todos los meses (ventana de months.js)
 // SEL = "Circuito N"       -> ese circuito x todos los meses
 // SEL = "Solo bloqueados"  -> lee data.json y devuelve SOLO los (circuito,mes) incompletos
 const fs = require('fs');
 const SEL = process.env.SEL || 'Todos';
-const n = new Date(), y = n.getFullYear();
-// ventana movil (2026-12-01): mes actual + 6 siguientes, cruzando de anio (antes paraba en diciembre)
-const months = []; for (let i = 0; i < 7; i++) { const t = new Date(y, n.getMonth() + i, 1); months.push(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`); }
+const months = require('./months')(); // ventana de meses: ver months.js
 const ALL = ['Circuito 1', 'Circuito 2', 'Circuito 3'];
 const pad = (x) => String(x).padStart(2, '0');
 const daysIn = (yy, mm) => new Date(yy, mm, 0).getDate(); // mm en base 1

@@ -15,9 +15,7 @@ try { d = JSON.parse(fs.readFileSync('data.json', 'utf8')); }
 catch (e) { console.log('No pude leer data.json'); process.exit(0); }
 
 const now = Date.now();
-const n = new Date(), y = n.getFullYear();
-// misma ventana movil que plan.js: mes actual + 6 siguientes
-const months = []; for (let i = 0; i < 7; i++) { const t = new Date(y, n.getMonth() + i, 1); months.push(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`); }
+const months = require('./months')(); // misma ventana que plan.js
 
 const rows = [], pend = [];
 (d.routes || []).filter(r => r.group && r.group.startsWith('Circuito')).forEach(r => {

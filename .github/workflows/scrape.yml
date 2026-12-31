@@ -15,6 +15,10 @@ on:
           - Solo bloqueados
   schedule:
     - cron: '0 */3 * * *'
+  # si cambia el código del robot, corre solo de una vez (los commits de datos no lo disparan)
+  push:
+    branches: [main]
+    paths: [plan.js, months.js, scrape.js, merge.js, report.js, '.github/workflows/scrape.yml']
 
 permissions:
   contents: write
@@ -51,7 +55,7 @@ jobs:
   #    Desde 2026-12-01: 3 INTENTOS en paralelo por (circuito + mes), cada uno con su IP.
   #    El sitio bloquea de entrada ~2 de cada 3 IPs de GitHub ("IP restringida"); con 3 intentos
   #    casi siempre entra al menos uno. El merge junta lo que haya llegado.
-  #    Meses: ventana movil de 7 (mes actual + 6) -> 3 circuitos x 7 meses x 3 = 63 jobs (gratis en repo publico).
+  #    Meses: los de months.js (hasta 13 en diciembre) -> maximo 3 x 13 x 3 = 117 jobs (tope de GitHub: 256; gratis en repo publico).
   scrape:
     needs: setup
     if: ${{ needs.setup.outputs.count != '0' }}
